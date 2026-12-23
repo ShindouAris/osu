@@ -1,11 +1,12 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
-using System;
 using osu.Framework.Allocation;
+using osu.Framework.Audio;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.LocalisationExtensions;
 using osu.Framework.Graphics;
+using osu.Framework.Graphics.Audio;
 using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
@@ -74,6 +75,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
 
             private Container foregroundContainer = null!;
             private CompactDivisionBadge divisionBadge = null!;
+            private DrawableSample tierUnlockSample = null!;
+
+            public readonly Bindable<bool> WithFlair = new Bindable<bool>();
 
             public DivisionSegment(APIRankedPlayDivision division)
                 : base(division.Width)
@@ -82,7 +86,7 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
             }
 
             [BackgroundDependencyLoader]
-            private void load()
+            private void load(AudioManager audio)
             {
                 BarContainer.Add(foregroundContainer = new Container
                 {
@@ -111,20 +115,11 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                         Origin = Anchor.TopCentre,
                         Y = 27,
                     },
+                    tierUnlockSample = new DrawableSample(audio.Samples.Get(@"Multiplayer/Matchmaking/Ranked/rank-tier-unlock")),
                 });
             }
 
-            protected override ColourInfo GetColour() => Division.Tier switch
-            {
-                RankingTier.Bronze => ColourInfo.GradientVertical(Colour4.FromHex(@"#B88F7A"), Colour4.FromHex(@"#855C47")),
-                RankingTier.Silver => ColourInfo.GradientVertical(Colour4.FromHex(@"#E0E0EB"), Colour4.FromHex(@"#A3A3C2")),
-                RankingTier.Gold => ColourInfo.GradientVertical(Colour4.FromHex(@"#FFEE99"), Colour4.FromHex(@"#FFDD33")),
-                RankingTier.Platinum => ColourInfo.GradientVertical(Colour4.FromHex(@"#A8F0EF"), Colour4.FromHex(@"#52E0DF")),
-                RankingTier.Rhodium => ColourInfo.GradientVertical(Colour4.FromHex(@"#ADFFB6"), Colour4.FromHex(@"#6DB566")),
-                RankingTier.Radiant => ColourInfo.GradientVertical(Colour4.FromHex(@"#97DCFF"), Colour4.FromHex(@"#ED82FF")),
-                RankingTier.Lustrous => ColourInfo.GradientVertical(Colour4.FromHex(@"#FFE600"), Colour4.FromHex(@"#ED82FF")),
-                _ => throw new ArgumentOutOfRangeException()
-            };
+            protected override ColourInfo GetColour() => OsuColour.ForRankingTier(Division.Tier);
 
             protected override void LoadComplete()
             {
@@ -151,6 +146,9 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.Queue
                 }
                 else
                 {
+                    if (WithFlair.Value && divisionBadge.Alpha < 1)
+                        tierUnlockSample.Play();
+
                     foregroundContainer.Width = (e.NewValue - Division.StartRating) / Division.Width;
                     divisionBadge.Alpha = 1;
                 }
