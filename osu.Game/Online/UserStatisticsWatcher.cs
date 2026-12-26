@@ -2,6 +2,7 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using System.Collections.Generic;
+using System.Linq;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Extensions.ObjectExtensions;
@@ -30,6 +31,7 @@ namespace osu.Game.Online
         private IAPIProvider api { get; set; } = null!;
 
         private readonly Dictionary<long, ScoreInfo> watchedScores = new Dictionary<long, ScoreInfo>();
+        private readonly Dictionary<long, int> earlyNotifications = new Dictionary<long, int>();
 
         public UserStatisticsWatcher(LocalUserStatisticsProvider statisticsProvider)
         {
@@ -57,7 +59,10 @@ namespace osu.Game.Online
                 if (!score.Ruleset.IsLegacyRuleset() || score.OnlineID <= 0)
                     return;
 
-                watchedScores.Add(score.OnlineID, score);
+                if (earlyNotifications.Remove(score.OnlineID, out int userId) && userId == api.LocalUser.Value?.OnlineID)
+                    refreshStatistics(score);
+                else
+                    watchedScores.Add(score.OnlineID, score);
             });
         }
 
@@ -67,8 +72,20 @@ namespace osu.Game.Online
                 return;
 
             if (!watchedScores.Remove(scoreId, out var scoreInfo))
-                return;
+            {
+                // The hub can finish processing before the submit response reaches the player.
+                if (earlyNotifications.Count >= 64)
+                    earlyNotifications.Remove(earlyNotifications.Keys.First());
 
+                earlyNotifications[scoreId] = userId;
+                return;
+            }
+
+            refreshStatistics(scoreInfo);
+        }
+
+        private void refreshStatistics(ScoreInfo scoreInfo)
+        {
             statisticsProvider.RefetchStatistics(scoreInfo.Ruleset, u => Schedule(() =>
             {
                 if (u.OldStatistics != null)
