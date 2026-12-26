@@ -3,9 +3,6 @@
 
 using System;
 using System.IO;
-using System.Runtime.Versioning;
-using osu.Desktop.LegacyIpc;
-using osu.Desktop.Windows;
 using osu.Framework;
 using osu.Framework.Development;
 using osu.Framework.Logging;
@@ -21,12 +18,10 @@ namespace osu.Desktop
     public static class Program
     {
 #if DEBUG
-        private const string base_game_name = @"osu-development";
+        private const string base_game_name = @"osu-akatsuki-development";
 #else
-        private const string base_game_name = @"osu";
+        private const string base_game_name = @"osu-akatsuki";
 #endif
-
-        private static LegacyTcpIpcProvider? legacyIpc;
 
         private static bool isFirstRun;
 
@@ -104,8 +99,8 @@ namespace osu.Desktop
 
             var hostOptions = new HostOptions
             {
-                IPCPipeName = !tournamentClient ? OsuGame.IPC_PIPE_NAME : null,
-                FriendlyGameName = OsuGameBase.GAME_NAME,
+                IPCPipeName = !tournamentClient ? gameName : null,
+                FriendlyGameName = "osu! Akatsuki",
             };
 
             using (DesktopGameHost host = Host.GetSuitableDesktopHost(gameName, hostOptions))
@@ -120,20 +115,6 @@ namespace osu.Desktop
                     {
                         Logger.Log(@"osu! does not support multiple running instances.", LoggingTarget.Runtime, LogLevel.Error);
                         return;
-                    }
-                }
-
-                if (host.IsPrimaryInstance)
-                {
-                    try
-                    {
-                        Logger.Log("Starting legacy IPC provider...");
-                        legacyIpc = new LegacyTcpIpcProvider();
-                        legacyIpc.Bind();
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.Error(ex, "Failed to start legacy IPC provider");
                     }
                 }
 
@@ -203,18 +184,8 @@ namespace osu.Desktop
 
             app.OnFirstRun(_ => isFirstRun = true);
 
-            if (OperatingSystem.IsWindows())
-                configureWindows(app);
-
+            // Leave the system's official osu! file and link registrations with its own installer.
             app.Run();
-        }
-
-        [SupportedOSPlatform("windows")]
-        private static void configureWindows(VelopackApp app)
-        {
-            app.OnFirstRun(_ => WindowsAssociationManager.InstallAssociations());
-            app.OnAfterUpdateFastCallback(_ => WindowsAssociationManager.UpdateAssociations());
-            app.OnBeforeUninstallFastCallback(_ => WindowsAssociationManager.UninstallAssociations());
         }
     }
 }
