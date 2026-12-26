@@ -122,6 +122,24 @@ namespace osu.Game.Tests.Visual.Gameplay
         }
 
         [Test]
+        public void TestLateWatcherUsesFramesReceivedBeforePlayerLoads()
+        {
+            const double paused_at = 10000;
+
+            start();
+            AddStep("send the paused player's frame snapshot on watch", () =>
+                spectatorClient.OnWatchUser = userId => spectatorClient.SendFramesFromUser(userId, 10, paused_at));
+
+            loadSpectatingScreen();
+            waitForPlayerCurrent();
+            AddUntilStep("playback starts with the buffered frames", () => currentFrameStableTime > paused_at);
+            AddUntilStep("wait for paused player", () => replayHandler.WaitingForFrame);
+
+            sendFrames(100, paused_at);
+            AddUntilStep("playback continues with resumed frames", () => currentFrameStableTime > paused_at + 1000);
+        }
+
+        [Test]
         public void TestFrameStarvationAndResume()
         {
             loadSpectatingScreen();

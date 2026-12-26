@@ -83,6 +83,9 @@ namespace osu.Game.Online.Spectator
 
         private readonly BindableDictionary<int, SpectatorState> watchedUserStates = new BindableDictionary<int, SpectatorState>();
 
+        // Keep a single bundle per watched play while the spectator screen is loading.
+        private readonly Dictionary<int, FrameDataBundle> latestWatchedFrames = new Dictionary<int, FrameDataBundle>();
+
         private readonly BindableList<SpectatorUser> watchingUsers = new BindableList<SpectatorUser>();
         private readonly SpectatorState currentState = new SpectatorState();
 
@@ -127,6 +130,7 @@ namespace osu.Game.Online.Spectator
                 else
                 {
                     watchedUserStates.Clear();
+                    latestWatchedFrames.Clear();
                     watchingUsers.Clear();
                 }
             }), true);
@@ -137,7 +141,10 @@ namespace osu.Game.Online.Spectator
             Schedule(() =>
             {
                 if (watchedUsersRefCounts.ContainsKey(userId))
+                {
+                    latestWatchedFrames.Remove(userId);
                     watchedUserStates[userId] = state;
+                }
 
                 OnUserBeganPlaying?.Invoke(userId, state);
             });
@@ -163,10 +170,19 @@ namespace osu.Game.Online.Spectator
             if (data.Frames.Count > 0)
                 data.Frames[^1].Header = data.Header;
 
-            Schedule(() => OnNewFrames?.Invoke(userId, data));
+            Schedule(() =>
+            {
+                if (data.Frames.Count > 0 && watchedUserStates.TryGetValue(userId, out var state)
+                                          && state.State == SpectatedUserState.Playing)
+                    latestWatchedFrames[userId] = data;
+
+                OnNewFrames?.Invoke(userId, data);
+            });
 
             return Task.CompletedTask;
         }
+
+        internal FrameDataBundle? GetLatestWatchedFrames(int userId) => latestWatchedFrames.GetValueOrDefault(userId);
 
         Task ISpectatorClient.UserScoreProcessed(int userId, long scoreId)
         {
@@ -345,6 +361,7 @@ namespace osu.Game.Online.Spectator
 
                 watchedUsersRefCounts.Remove(userId);
                 watchedUserStates.Remove(userId);
+                latestWatchedFrames.Remove(userId);
                 StopWatchingUserInternal(userId).FireAndForget();
             });
         }

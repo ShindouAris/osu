@@ -76,8 +76,10 @@ namespace osu.Game.Screens.Play
         {
             base.StartGameplay();
 
-            // Start gameplay along with the very first arrival frame (the latest one).
+            // A bundle may already have arrived while the beatmap or player was loading.
             score.Replay.Frames.Clear();
+            if (SpectatorClient.GetLatestWatchedFrames(score.ScoreInfo.User.OnlineID) is FrameDataBundle bundle)
+                appendFrames(bundle);
             SpectatorClient.OnNewFrames += userSentFrames;
         }
 
@@ -92,6 +94,11 @@ namespace osu.Game.Screens.Play
             if (!this.IsCurrentScreen())
                 return;
 
+            appendFrames(bundle);
+        }
+
+        private void appendFrames(FrameDataBundle bundle)
+        {
             bool isFirstBundle = score.Replay.Frames.Count == 0;
 
             foreach (var frame in bundle.Frames)

@@ -35,6 +35,8 @@ namespace osu.Game.Tests.Visual.Spectator
 
         public int FrameSendAttempts { get; private set; }
 
+        public Action<int>? OnWatchUser { get; set; }
+
         public override IBindable<bool> IsConnected => isConnected;
         private readonly BindableBool isConnected = new BindableBool(true);
 
@@ -193,6 +195,7 @@ namespace osu.Game.Tests.Visual.Spectator
             if (userBeatmapDictionary.ContainsKey(userId))
                 sendPlayingState(userId);
 
+            OnWatchUser?.Invoke(userId);
             return Task.CompletedTask;
         }
 
