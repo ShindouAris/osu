@@ -16,6 +16,7 @@ using osu.Game.Graphics.UserInterface;
 using osu.Game.Resources.Localisation.Web;
 using osu.Game.Scoring;
 using osu.Game.Localisation;
+using osu.Game.Online.API;
 using osu.Game.Rulesets.Mods;
 
 namespace osu.Game.Screens.Ranking.Expanded.Statistics
@@ -39,8 +40,18 @@ namespace osu.Game.Screens.Ranking.Expanded.Statistics
         }
 
         [BackgroundDependencyLoader]
-        private void load(BeatmapDifficultyCache difficultyCache, CancellationToken? cancellationToken)
+        private void load(BeatmapDifficultyCache difficultyCache, CancellationToken? cancellationToken, IAPIProvider? api)
         {
+            if (api?.Endpoints.UsesServerPerformancePoints(score.OnlineID) == true)
+            {
+                if (score.PP is double awarded)
+                    performance.Value = (int)Math.Round(awarded, MidpointRounding.AwayFromZero);
+                else
+                    Hide();
+
+                return;
+            }
+
             if (score.PP.HasValue)
             {
                 setPerformanceValue(score, score.PP.Value);

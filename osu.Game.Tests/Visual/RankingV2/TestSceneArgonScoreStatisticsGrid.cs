@@ -3,13 +3,16 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Testing;
 using osu.Game.Beatmaps;
+using osu.Game.Localisation;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Catch;
@@ -55,6 +58,37 @@ namespace osu.Game.Tests.Visual.RankingV2
                     outline = new SkinnableTestScene.OutlineBox(),
                 ],
             });
+        }
+
+        [Test]
+        public void TestCustomServerScoresUseAwardedPerformance()
+        {
+            var ruleset = new OsuRuleset().RulesetInfo;
+            ArgonScoreStatisticsGrid.StatisticsCell cell() => grid.ChildrenOfType<ArgonScoreStatisticsGrid.StatisticsCell>()
+                                                                  .Single(c => c.Caption.Equals(ResultsScreenStrings.PerformancePointsHeader));
+
+            AddStep("submit a score on the custom server", () =>
+            {
+                API.Endpoints.PreferServerPerformancePoints = true;
+                setScore(ruleset, s => (s.OnlineID, s.PP) = (123, 42.0));
+                breakdown.Value = new PerformanceBreakdown(new PerformanceAttributes { Total = 80 }, new PerformanceAttributes { Total = 120 });
+            });
+            AddAssert("display server award", () => cell().Value.ToString(), () => Is.EqualTo("42pp"));
+
+            AddStep("show a score that received no PP", () =>
+            {
+                setScore(ruleset, s => (s.OnlineID, s.PP) = (124, null));
+                breakdown.Value = new PerformanceBreakdown(new PerformanceAttributes { Total = 80 }, new PerformanceAttributes { Total = 120 });
+            });
+            AddAssert("do not substitute the local estimate", () => cell().Value.ToString(), () => Is.EqualTo("-"));
+
+            AddStep("show an offline score", () =>
+            {
+                setScore(ruleset, s => s.OnlineID = -1);
+                breakdown.Value = new PerformanceBreakdown(new PerformanceAttributes { Total = 80 }, new PerformanceAttributes { Total = 120 });
+            });
+            AddAssert("keep the local estimate", () => cell().Value.ToString(), () => Is.EqualTo("80"));
+            AddStep("restore endpoint settings", () => API.Endpoints.PreferServerPerformancePoints = false);
         }
 
         [Test]

@@ -29,6 +29,13 @@ namespace osu.Game.Online
         public string APIUrl { get; set; } = string.Empty;
 
         /// <summary>
+        /// Whether this server supplies the final PP for online scores, including scores that received no PP.
+        /// </summary>
+        public bool PreferServerPerformancePoints { get; set; }
+
+        public bool UsesServerPerformancePoints(long onlineScoreId) => PreferServerPerformancePoints && onlineScoreId > 0;
+
+        /// <summary>
         /// The root URL for the service handling beatmap submission. Does not include a trailing slash.
         /// </summary>
         public string? BeatmapSubmissionServiceUrl { get; set; }

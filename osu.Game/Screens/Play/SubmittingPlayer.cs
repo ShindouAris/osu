@@ -328,7 +328,7 @@ namespace osu.Game.Screens.Play
 
                 // The server decides what a play is worth (Relax / Autopilot boards use their own pp), so the results
                 // screen shows that instead of recalculating it locally with the stock formulas.
-                if (s.PP.HasValue)
+                if (s.PP.HasValue || api.Endpoints.UsesServerPerformancePoints(s.ID))
                     score.ScoreInfo.PP = s.PP;
 
                 scoreSubmissionSource.SetResult(true);

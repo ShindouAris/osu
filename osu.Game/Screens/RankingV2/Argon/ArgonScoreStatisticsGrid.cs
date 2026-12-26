@@ -25,6 +25,7 @@ using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Localisation.SkinComponents;
+using osu.Game.Online.API;
 using osu.Game.Overlays;
 using osu.Game.Resources.Localisation.Web;
 using osu.Game.Rulesets.Difficulty;
@@ -60,6 +61,9 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         [Resolved]
         private OsuColour colours { get; set; } = null!;
+
+        [Resolved]
+        private IAPIProvider? api { get; set; }
 
         public ArgonScoreStatisticsGrid()
         {
@@ -209,6 +213,18 @@ namespace osu.Game.Screens.RankingV2.Argon
 
         private void setPerformanceValue(IScoreInfo score, PerformanceBreakdown? performanceBreakdown)
         {
+            if (api?.Endpoints.UsesServerPerformancePoints(score.OnlineID) == true)
+            {
+                ppCell.Value = score.PP is double awarded
+                    ? LocalisableString.Interpolate($@"{(int)Math.Round(awarded, MidpointRounding.AwayFromZero):N0}pp")
+                    : "-";
+                ppCell.MaxValue = null;
+                ppCell.Alpha = score.PP.HasValue ? 1f : 0.5f;
+                ppCell.TooltipText = default;
+                ppCell.AccentColour = null;
+                return;
+            }
+
             var ruleset = score.Ruleset.CreateInstance();
             var mods = score.Mods.Select(m => m.ToMod(ruleset)).ToArray();
             double? pp = performanceBreakdown?.Performance.Total ?? score.PP;

@@ -147,6 +147,7 @@ namespace osu.Game
                 APIUrl = normalisedServerUrl,
                 APIClientID = clientID,
                 APIClientSecret = clientSecret,
+                PreferServerPerformancePoints = true,
                 SpectatorUrl = $@"{normalisedSpectatorSocketServerUrl}/spectator",
                 MultiplayerUrl = $@"{normalisedMultiplayerSocketServerUrl}/multiplayer",
                 MetadataUrl = $@"{normalisedMetadataSocketServerUrl}/metadata",

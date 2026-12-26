@@ -24,6 +24,7 @@ using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
 using osu.Game.Online;
+using osu.Game.Online.API;
 using osu.Game.Overlays;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
@@ -86,6 +87,9 @@ namespace osu.Game.Screens.RankingV2
 
         [Resolved]
         private Player? player { get; set; }
+
+        [Resolved]
+        private IAPIProvider? api { get; set; }
 
         private readonly Bindable<ExtendedResultsView?> activeExtendedView = new Bindable<ExtendedResultsView?>();
 
@@ -282,10 +286,16 @@ namespace osu.Game.Screens.RankingV2
 
             difficultyCancellation?.Cancel();
             difficultyCancellation = new CancellationTokenSource();
+            var cancellationToken = difficultyCancellation.Token;
+            performanceBreakdown.Value = null;
+            bool useServerPerformance = api?.Endpoints.UsesServerPerformancePoints(currentScore.OnlineID) == true;
 
-            Task.Run(() => computeDifficultyAndPerformance(currentScore, ruleset, mods, difficultyCancellation.Token))
+            Task.Run(() => computeDifficultyAndPerformance(currentScore, ruleset, mods, useServerPerformance, cancellationToken))
                 .ContinueWith(t => Schedule(() =>
                 {
+                    if (cancellationToken.IsCancellationRequested)
+                        return;
+
                     if (t.Exception != null)
                     {
                         Logger.Log($@"Difficulty calculation failed: {t.Exception}");
@@ -299,13 +309,13 @@ namespace osu.Game.Screens.RankingV2
         }
 
         private async Task<(StarDifficulty? difficulty, PerformanceBreakdown? performance)> computeDifficultyAndPerformance(
-            IScoreInfo score, Ruleset ruleset, Mod[] mods, CancellationToken cancellationToken)
+            IScoreInfo score, Ruleset ruleset, Mod[] mods, bool useServerPerformance, CancellationToken cancellationToken)
         {
             var starsTask = difficultyCache.GetDifficultyAsync(score.Beatmap!, score.Ruleset, mods, cancellationToken).ConfigureAwait(false);
             if (await starsTask is not StarDifficulty stars)
                 return (null, null);
 
-            if (stars.DifficultyAttributes == null || stars.PerformanceAttributes == null)
+            if (useServerPerformance || stars.DifficultyAttributes == null || stars.PerformanceAttributes == null)
                 return (stars, null);
 
             var performanceCalculator = ruleset.CreatePerformanceCalculator();

@@ -19,8 +19,10 @@ using osu.Game.Graphics;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Localisation;
+using osu.Game.Online.API;
 using osu.Game.Overlays;
 using osu.Game.Rulesets.Difficulty;
+using osu.Game.Scoring;
 using osu.Game.Screens.RankingV2.Argon;
 using osuTK;
 
@@ -46,6 +48,12 @@ namespace osu.Game.Screens.RankingV2.Extended
 
         [Resolved]
         private IBindable<PerformanceBreakdown?> performance { get; set; } = null!;
+
+        [Resolved]
+        private IBindable<IScoreInfo>? score { get; set; }
+
+        [Resolved]
+        private IAPIProvider? api { get; set; }
 
         public PerformanceBreakdownChartV2()
             : base(ResultsScreenStrings.PerformanceBreakdownPanelHeader)
@@ -125,7 +133,20 @@ namespace osu.Game.Screens.RankingV2.Extended
 
         protected override void LoadComplete()
         {
-            performance.BindValueChanged(_ => SetPerformance(performance.Value), true);
+            score?.BindValueChanged(_ => updatePerformance());
+            performance.BindValueChanged(_ => updatePerformance(), true);
+        }
+
+        private void updatePerformance()
+        {
+            if (score?.Value is IScoreInfo currentScore && api?.Endpoints.UsesServerPerformancePoints(currentScore.OnlineID) == true)
+            {
+                Hide();
+                return;
+            }
+
+            Show();
+            SetPerformance(performance.Value);
         }
 
         protected void SetPerformance(PerformanceBreakdown? performanceBreakdown)
